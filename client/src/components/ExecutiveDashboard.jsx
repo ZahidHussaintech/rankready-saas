@@ -35,6 +35,7 @@ import {
   BookmarkPlus,
 } from 'lucide-react';
 import API from '../api';
+import LeadHunterPro from './LeadHunterPro';
 
 export const CHECKLIST_ITEMS = [
   { key: 'canonicalFixed', label: 'Dynamic Canonical Tags & Clean Indexing' },
@@ -53,6 +54,7 @@ const SIDEBAR_ITEMS = [
   { id: 'backlinks', label: 'Backlinks', icon: Link2 },
   { id: 'monitoring', label: 'Site Monitoring', icon: Activity },
   { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'leads', label: 'Lead Hunter Pro', icon: Sparkles },
   { id: 'billing', label: 'Billing', icon: CreditCard },
   { id: 'support', label: 'Support', icon: Headphones },
 ];
@@ -1443,7 +1445,8 @@ export default function ExecutiveDashboard({ user, onLogout }) {
             </div>
           )}
 
-          {activeTab === 'billing' && (
+          {activeTab === 'leads' && <LeadHunterPro user={user} />}
+        {activeTab === 'billing' && (
             <div className="p-6 rounded-2xl bg-[#121212] border border-[#efc325]/35 max-w-2xl space-y-4">
               <div className="flex items-center justify-between">
                 <div>
