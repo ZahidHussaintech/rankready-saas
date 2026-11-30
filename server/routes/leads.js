@@ -415,7 +415,9 @@ router.post('/audit-one', requireProUser, async (req, res) => {
       techStack: isWordPress ? 'WordPress' : 'Custom / Other',
       loadTimeMs,
       issues: top3Issues,
-      issuesIdentified: `1) ${top3Issues[0]} | 2) ${top3Issues[1]} | 3) ${top3Issues[2]}`,
+      issuesIdentified: `1) ${top3Issues[0] || "Slow mobile page rendering affecting buyer conversions"}
+2) ${top3Issues[1] || "Missing structured schema & meta tags for B2B search visibility"}
+3) ${top3Issues[2] || "No instant WhatsApp / quick-RFQ lead capture widget above the fold"}`,
       emailSubject,
       emailBody,
     });
