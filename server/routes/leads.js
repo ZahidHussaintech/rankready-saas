@@ -388,10 +388,10 @@ router.post('/audit-one', requireProUser, async (req, res) => {
       issues.push(`Heavy render-blocking script load (${scriptCount} JS scripts slowing mobile Core Web Vitals)`);
     }
     if (!/<link[^>]+rel=["']canonical["']/i.test(html)) {
-      issues.push('Missing canonical URL tag risking duplicate page indexation in Google Search`);
+      issues.push('Missing canonical URL tag risking duplicate page indexation in Google Search');
     }
     if (!/og:title|og:description/i.test(html)) {
-      issues.push('Missing Open Graph social preview tags when links are shared on WhatsApp/LinkedIn`);
+      issues.push('Missing Open Graph social preview tags when links are shared on WhatsApp/LinkedIn');
     }
     const uniqueIssues = Array.from(new Set(issues));
     const top3Issues = uniqueIssues.slice(0, 3);

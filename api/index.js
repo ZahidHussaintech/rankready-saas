@@ -22,35 +22,28 @@ app.use((req, res, next) => {
 app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '100kb' }));
 
-let cachedPromise = null;
+// Cached MongoDB Connection for Serverless
+let isConnected = false;
 async function connectDB() {
-  if (mongoose.connection.readyState === 1) return;
-  if (!cachedPromise) {
-    cachedPromise = mongoose
-      .connect(process.env.MONGO_URI, {
-        serverSelectionTimeoutMS: 5000,
-        socketTimeoutMS: 10000,
-        maxPoolSize: 5,
-      })
-      .catch((err) => {
-        cachedPromise = null;
-        throw err;
-      });
+  if (isConnected || mongoose.connection.readyState === 1) {
+    isConnected = true;
+    return;
   }
-  await cachedPromise;
+  await mongoose.connect(process.env.MONGO_URI);
+  isConnected = true;
 }
-
-app.get('/api/health', (req, res) => {
-  res.status(200).json({ ok: true, status: 'RankReady Full-Stack Online' });
-});
 
 app.use(async (req, res, next) => {
   try {
     await connectDB();
     next();
   } catch (err) {
-    res.status(503).json({ message: 'Database waking up — please retry in 1 second.' });
+    res.status(500).json({ message: 'Database connection error.' });
   }
+});
+
+app.get('/api/health', (req, res) => {
+  res.status(200).json({ ok: true, status: 'RankReady Full-Stack Online' });
 });
 
 app.use('/api/auth', authRoutes);
