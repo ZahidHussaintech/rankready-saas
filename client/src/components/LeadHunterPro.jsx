@@ -103,7 +103,7 @@ export default function LeadHunterPro({ user }) {
       setAuditing(true);
       setProgress({ done: 0, total: candidates.length });
 
-      const batchSize = 3;
+      const batchSize = 6;
       const auditedAll = [];
       const autoSelected = {};
 

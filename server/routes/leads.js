@@ -161,25 +161,53 @@ router.post('/discover', requireProUser, async (req, res) => {
     let searchEngineUsed = serperKey ? "Serper Google API" : "Fallback Search (Add SERPER_API_KEY on API project)";
 
     if (serperKey) {
-      for (const q of [primaryQuery, fallbackQuery]) {
-        const response = await fetch('https://google.serper.dev/search', {
+      // Fetch 5 pages in parallel (up to 50 organic Google results) to extract 15-25+ high-value B2B domains
+      const pages = [1, 2, 3, 4, 5];
+      const pageResponses = await Promise.all(
+        pages.map((pageNum) =>
+          fetch('https://google.serper.dev/search', {
+            method: 'POST',
+            headers: {
+              'X-API-KEY': serperKey,
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ q: primaryQuery, num: 10, page: pageNum }),
+          })
+            .then((r) => r.json())
+            .catch(() => ({ organic: [] }))
+        )
+      );
+
+      for (const data of pageResponses) {
+        if (data.message && !data.organic) {
+          return res.status(400).json({ message: `Serper API Error: ${data.message}` });
+        }
+        for (const item of data.organic || []) {
+          rawResults.push({
+            title: item.title || '',
+            link: item.link || '',
+            snippet: item.snippet || '',
+          });
+        }
+      }
+
+      if (rawResults.length === 0) {
+        const fbRes = await fetch('https://google.serper.dev/search', {
           method: 'POST',
           headers: {
             'X-API-KEY': serperKey,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({ q, num: 30 }),
-        });
-        const data = await response.json();
-        if (data.message && !data.organic) {
-          return res.status(400).json({ message: `Serper API Error: ${data.message}` });
+          body: JSON.stringify({ q: fallbackQuery, num: 20 }),
+        }).then((r) => r.json()).catch(() => ({ organic: [] }));
+
+        for (const item of fbRes.organic || []) {
+          rawResults.push({
+            title: item.title || '',
+            link: item.link || '',
+            snippet: item.snippet || '',
+          });
         }
-        rawResults = (data.organic || []).map((item) => ({
-          title: item.title || '',
-          link: item.link || '',
-          snippet: item.snippet || '',
-        }));
-        if (rawResults.length > 0) break;
       }
     } else {
       // Fallback DuckDuckGo HTML search when SERPER_API_KEY is not yet added
@@ -231,7 +259,7 @@ router.post('/discover', requireProUser, async (req, res) => {
       }
     }
 
-    res.json({ leads: Array.from(deduped.values()).slice(0, 35), engine: searchEngineUsed, queryUsed: primaryQuery });
+    res.json({ leads: Array.from(deduped.values()).slice(0, 45), engine: searchEngineUsed, queryUsed: primaryQuery });
   } catch (err) {
     res.status(500).json({ message: 'Lead discovery failed.', error: err.message });
   }
