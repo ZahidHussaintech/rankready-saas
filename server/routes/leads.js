@@ -152,25 +152,35 @@ router.post('/discover', requireProUser, async (req, res) => {
       return res.status(400).json({ message: 'Please enter a niche and target country/city.' });
     }
 
-    const query = `${niche.trim()} in ${country.trim()} "contact" OR "email" -site:facebook.com -site:linkedin.com -site:yelp.com`;
+    const cleanNiche = niche.replace(/[\/&]+/g, " ").replace(/\b(bulk|processing|export|import|suppliers|companies)\b/gi, " ").replace(/\s+/g, " ").trim() || niche.trim();
+    const primaryQuery = `${cleanNiche} company ${country.trim()}`;
+    const fallbackQuery = `${cleanNiche} ${country.trim()}`;
     const serperKey = process.env.SERPER_API_KEY;
 
     let rawResults = [];
+    let searchEngineUsed = serperKey ? "Serper Google API" : "Fallback Search (Add SERPER_API_KEY on API project)";
+
     if (serperKey) {
-      const response = await fetch('https://google.serper.dev/search', {
-        method: 'POST',
-        headers: {
-          'X-API-KEY': serperKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ q: query, num: 30 }),
-      });
-      const data = await response.json();
-      rawResults = (data.organic || []).map((item) => ({
-        title: item.title || '',
-        link: item.link || '',
-        snippet: item.snippet || '',
-      }));
+      for (const q of [primaryQuery, fallbackQuery]) {
+        const response = await fetch('https://google.serper.dev/search', {
+          method: 'POST',
+          headers: {
+            'X-API-KEY': serperKey,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ q, num: 30 }),
+        });
+        const data = await response.json();
+        if (data.message && !data.organic) {
+          return res.status(400).json({ message: `Serper API Error: ${data.message}` });
+        }
+        rawResults = (data.organic || []).map((item) => ({
+          title: item.title || '',
+          link: item.link || '',
+          snippet: item.snippet || '',
+        }));
+        if (rawResults.length > 0) break;
+      }
     } else {
       // Fallback DuckDuckGo HTML search when SERPER_API_KEY is not yet added
       const ddgRes = await fetch(
@@ -212,7 +222,7 @@ router.post('/discover', requireProUser, async (req, res) => {
       }
     }
 
-    res.json({ leads: Array.from(deduped.values()).slice(0, 35) });
+    res.json({ leads: Array.from(deduped.values()).slice(0, 35), engine: searchEngineUsed, queryUsed: primaryQuery });
   } catch (err) {
     res.status(500).json({ message: 'Lead discovery failed.', error: err.message });
   }
