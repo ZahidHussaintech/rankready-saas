@@ -212,8 +212,17 @@ router.post('/discover', requireProUser, async (req, res) => {
       const u = new URL(r.link);
       const rootUrl = `${u.protocol}//${u.hostname}`;
       if (!deduped.has(u.hostname)) {
-        const companyName =
-          r.title.split(/[-|–:]/)[0].trim() || u.hostname.replace(/^www\./, '');
+        const rawPart = (r.title || '').split(/[-|–:]/)[0].trim();
+        const domainBrand = u.hostname
+          .replace(/^www\./, '')
+          .split('.')[0]
+          .replace(/[-_]+/g, ' ')
+          .replace(/\b\w/g, (c) => c.toUpperCase());
+        const isTaglineOrTooShort =
+          rawPart.length < 4 ||
+          rawPart.split(/\s+/).length > 5 ||
+          /^(leading|best|top|welcome|home|buy|wholesale)\b/i.test(rawPart);
+        const companyName = isTaglineOrTooShort ? domainBrand : rawPart;
         deduped.set(u.hostname, {
           companyName,
           websiteUrl: rootUrl,
@@ -341,10 +350,23 @@ router.post('/audit-one', requireProUser, async (req, res) => {
       issues.push('No instant WhatsApp or live-chat lead capture widget on landing page');
     }
 
-    const top3Issues = issues.slice(0, 3);
-    while (top3Issues.length < 3) {
-      top3Issues.push('Unoptimized Core Web Vitals & render-blocking scripts on mobile');
+    const imgTags = html.match(/<img\b[^>]*>/gi) || [];
+    const missingAlt = imgTags.filter((tag) => !/\balt=["'][^"']+["']/i.test(tag)).length;
+    if (missingAlt > 2) {
+      issues.push(`${missingAlt} product/page images missing descriptive ALT tags for Google Image & SEO ranking`);
     }
+    const scriptCount = (html.match(/<script\b/gi) || []).length;
+    if (scriptCount > 12) {
+      issues.push(`Heavy render-blocking script load (${scriptCount} JS scripts slowing mobile Core Web Vitals)`);
+    }
+    if (!/<link[^>]+rel=["']canonical["']/i.test(html)) {
+      issues.push('Missing canonical URL tag risking duplicate page indexation in Google Search`);
+    }
+    if (!/og:title|og:description/i.test(html)) {
+      issues.push('Missing Open Graph social preview tags when links are shared on WhatsApp/LinkedIn`);
+    }
+    const uniqueIssues = Array.from(new Set(issues));
+    const top3Issues = uniqueIssues.slice(0, 3);
 
     const isWordPress = /wp-content|wp-includes|elementor/i.test(html);
     const techNote = isWordPress ? 'WordPress' : 'website';
@@ -408,7 +430,7 @@ router.post('/push-sheet', requireProUser, async (req, res) => {
       linkedinProfile: '',
       emailAddress: l.emailAddress,
       issuesIdentified: l.issuesIdentified,
-      outreachChannel: 'Cold Email (RankReady Pro)',
+      outreachChannel: 'Email',
       followUpDate: followUpStr,
       notes: `Tech: ${l.techStack || 'Web'} | Load: ${l.loadTimeMs || 0}ms`,
       emailSubject: l.emailSubject,
