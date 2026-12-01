@@ -246,11 +246,11 @@ router.post('/discover', requireProUser, async (req, res) => {
           .split('.')[0]
           .replace(/[-_]+/g, ' ')
           .replace(/\b\w/g, (c) => c.toUpperCase());
-        const isTaglineOrTooShort =
+        const isGenericOrBad =
           rawPart.length < 4 ||
           rawPart.split(/\s+/).length > 5 ||
-          /^(leading|best|top|welcome|home|buy|wholesale)\b/i.test(rawPart);
-        const companyName = isTaglineOrTooShort ? domainBrand : rawPart;
+          /^(leading|best|top|welcome|home|buy|wholesale|about|contact|our|products|services|group|oil|dammam|dubai|riyadh|jeddah)\b/i.test(rawPart);
+        const companyName = isGenericOrBad ? domainBrand : rawPart;
         deduped.set(u.hostname, {
           companyName,
           websiteUrl: rootUrl,
@@ -394,6 +394,15 @@ router.post('/audit-one', requireProUser, async (req, res) => {
       issues.push('Missing Open Graph social preview tags when links are shared on WhatsApp/LinkedIn');
     }
     const uniqueIssues = Array.from(new Set(issues));
+    const fallbackPool = [
+      "Slow mobile page rendering impacting B2B buyer conversions",
+      "Missing structured JSON-LD schema & meta tags for Google search visibility",
+      "No instant WhatsApp or quick-RFQ lead capture widget above the fold"
+    ];
+    for (const fb of fallbackPool) {
+      if (uniqueIssues.length >= 3) break;
+      if (!uniqueIssues.includes(fb)) uniqueIssues.push(fb);
+    }
     const top3Issues = uniqueIssues.slice(0, 3);
 
     const isWordPress = /wp-content|wp-includes|elementor/i.test(html);
